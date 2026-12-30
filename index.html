@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Logistics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: #f0f2f5;
+  color: #333;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  background: #1a1a2e;
+  padding: 12px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.topbar h1 { font-size: 16px; color: #fff; font-weight: 600; }
+.topbar p  { font-size: 11px; color: #aaa; margin-top: 2px; }
+.topbar-right { font-size: 11px; color: #aaa; }
+
+/* ── FILTERS BAR ── */
+.filters {
+  background: #fff;
+  padding: 10px 24px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  border-bottom: 1px solid #e0e0e0;
+  font-size: 12px;
+  color: #555;
+}
+.filter-btn {
+  padding: 5px 14px;
+  border-radius: 4px;
+  border: 1px solid #ddd;
+  background: #fff;
+  font-size: 11px;
+  cursor: pointer;
+  color: #333;
+}
+.filter-btn.active {
+  background: #e8f0fe;
+  border-color: #4285f4;
+  color: #4285f4;
+  font-weight: 600;
+}
+
+/* ── KPI STRIP ── */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  padding: 16px 24px 0;
+}
+
+.kpi {
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px 18px;
+  border-left: 4px solid #4285f4;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  position: relative;
+}
+.kpi.red    { border-left-color: #ea4335; }
+.kpi.green  { border-left-color: #34a853; }
+.kpi.orange { border-left-color: #fbbc04; }
+.kpi.purple { border-left-color: #9c27b0; }
+
+.kpi-label { font-size: 11px; color: #888; text-transform: uppercase;
+             letter-spacing: 0.5px; margin-bottom: 6px; }
+.kpi-val   { font-size: 26px; font-weight: 700; color: #1a1a2e; }
+.kpi-sub   { font-size: 11px; color: #aaa; margin-top: 4px; }
+.kpi-trend {
+  position: absolute; top: 14px; right: 14px;
+  font-size: 11px; font-weight: 600; padding: 2px 7px;
+  border-radius: 12px;
+}
+.kpi-trend.up   { background:#e8f5e9; color:#34a853; }
+.kpi-trend.down { background:#fce8e6; color:#ea4335; }
+
+/* ── MAIN GRID ── */
+.grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 12px;
+  padding: 12px 24px 0;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  padding: 12px 24px 16px;
+}
+
+.card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 18px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.card-title {
+  font-size: 13px; font-weight: 600; color: #1a1a2e;
+}
+.card-sub { font-size: 11px; color: #aaa; margin-top: 2px; }
+.card-badge {
+  font-size: 10px; padding: 3px 8px; border-radius: 12px;
+  background: #e8f0fe; color: #4285f4; font-weight: 600;
+}
+
+canvas { max-height: 200px; }
+
+/* ── SMALL SCREENS ── */
+@media (max-width: 900px) {
+  .topbar { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .kpi-strip { grid-template-columns: 1fr 1fr; padding: 12px 12px 0; }
+  .kpi-trend { position: static; display: inline-block; margin-top: 8px; }
+  .grid, .grid2 { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 0; }
+}
+
+/* ── FOOTER ── */
+footer {
+  text-align: center; padding: 10px;
+  font-size: 10px; color: #bbb;
+  border-top: 1px solid #e8e8e8;
+  background: #fff;
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div>
+    <h1>AI Logistics Decision System — Risk Intelligence</h1>
+    <p>NYC Bus Breakdown & Delays · Elite Minds · Logistic Hackathon 2026</p>
+  </div>
+  <div class="topbar-right">Last updated: All Periods &nbsp;|&nbsp; Model: Random Forest (Threshold = 0.30)</div>
+</div>
+
+
+
+<!-- KPI STRIP -->
+<div class="kpi-strip">
+  <div class="kpi">
+    <div class="kpi-label">Total Incidents</div>
+    <div class="kpi-val" id="k1">0</div>
+    <div class="kpi-sub">Records analyzed</div>
+    <div class="kpi-trend up">All periods</div>
+  </div>
+  <div class="kpi red">
+    <div class="kpi-label">Total Breakdowns</div>
+    <div class="kpi-val" id="k2">0</div>
+    <div class="kpi-sub">9.1% of incidents</div>
+    <div class="kpi-trend down">High risk</div>
+  </div>
+  <div class="kpi green">
+    <div class="kpi-label">Model Accuracy</div>
+    <div class="kpi-val" id="k3">0%</div>
+    <div class="kpi-sub">Threshold = 0.30</div>
+    <div class="kpi-trend up">+2.68%</div>
+  </div>
+  <div class="kpi orange">
+    <div class="kpi-label">Breakdown Recall</div>
+    <div class="kpi-val" id="k4">0%</div>
+    <div class="kpi-sub">Threshold = 0.30</div>
+    <div class="kpi-trend up">Tuned</div>
+  </div>
+  <div class="kpi purple">
+    <div class="kpi-label">Top Delay Reason</div>
+    <div class="kpi-val" style="font-size:16px;margin-top:4px">Heavy Traffic</div>
+    <div class="kpi-sub">341,972 cases (62.7%)</div>
+  </div>
+</div>
+
+<!-- ROW 1 -->
+<div class="grid">
+
+  <!-- Bar: Top Reasons -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Top Delay Reasons</div>
+        <div class="card-sub">By frequency of occurrence</div>
+      </div>
+      <div class="card-badge">All Incidents</div>
+    </div>
+    <canvas id="reasonChart"></canvas>
+  </div>
+
+  <!-- Donut: Breakdown vs Running Late -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Incident Type Distribution</div>
+        <div class="card-sub">Breakdown vs Running Late</div>
+      </div>
+      <div class="card-badge">546K total</div>
+    </div>
+    <canvas id="donutChart"></canvas>
+  </div>
+
+</div>
+
+<!-- ROW 2 -->
+<div class="grid2">
+
+  <!-- Line: Monthly breakdown rate -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Breakdown Rate by Month</div>
+        <div class="card-sub">% of incidents that are breakdowns</div>
+      </div>
+    </div>
+    <canvas id="monthChart"></canvas>
+  </div>
+
+  <!-- Bar: By Borough -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Incidents by Borough</div>
+        <div class="card-sub">Total count per area</div>
+      </div>
+    </div>
+    <canvas id="boroChart"></canvas>
+  </div>
+
+  <!-- Bar: Feature Importance -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Feature Importance</div>
+        <div class="card-sub">Random Forest model scores</div>
+      </div>
+      <div class="card-badge">Top 6</div>
+    </div>
+    <canvas id="featChart"></canvas>
+  </div>
+
+</div>
+
+<footer>
+  Data Source: NYC Bus Breakdown & Delays &nbsp;|&nbsp;
+  Model: Random Forest Classifier &nbsp;|&nbsp;
+  Elite Minds Team &nbsp;|&nbsp;
+  Logistic Hackathon 2026
+</footer>
+
+<script>
+// KPI counters
+function animateCount(id, target, suffix='', decimals=0, duration=1400) {
+  const el = document.getElementById(id);
+  const start = Date.now();
+  const update = () => {
+    const p = Math.min((Date.now()-start)/duration, 1);
+    const ease = 1 - Math.pow(1-p, 3);
+    el.textContent = (ease * target).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
+    if (p < 1) requestAnimationFrame(update);
+  };
+  update();
+}
+setTimeout(() => {
+  animateCount('k1', 545691);
+  animateCount('k2', 49513);
+  animateCount('k3', 93.59, '%', 2);
+  animateCount('k4', 77, '%');
+}, 200);
+
+// Filter buttons
+function filterAll(btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+Chart.defaults.font.family = 'Segoe UI';
+Chart.defaults.color = '#666';
+Chart.defaults.borderColor = '#f0f0f0';
+
+const BLUE   = '#4285f4';
+const RED    = '#ea4335';
+const GREEN  = '#34a853';
+const YELLOW = '#fbbc04';
+const PURPLE = '#9c27b0';
+const TEAL   = '#00bcd4';
+
+// ── Top Reasons ──
+new Chart(document.getElementById('reasonChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Heavy Traffic','Other','Mechanical','Won\'t Start','Flat Tire','Problem Run'],
+    datasets: [{
+      data: [341972, 79954, 51807, 18111, 13577, 12823],
+      backgroundColor: [RED, BLUE, YELLOW, PURPLE, TEAL, GREEN],
+      borderRadius: 4
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: { legend:{ display:false } },
+    scales: {
+      x: { ticks:{ callback: v=>(v/1000).toFixed(0)+'K', font:{size:10} },
+           grid:{ color:'#f5f5f5' } },
+      y: { ticks:{ font:{size:10} }, grid:{ display:false } }
+    },
+    animation: { duration:1200 }
+  }
+});
+
+// ── Donut ──
+new Chart(document.getElementById('donutChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Running Late (90.9%)', 'Breakdown (9.1%)'],
+    datasets: [{
+      data: [496178, 49513],
+      backgroundColor: [BLUE, RED],
+      borderWidth: 2,
+      borderColor: '#fff',
+      hoverOffset: 8
+    }]
+  },
+  options: {
+    cutout: '65%',
+    plugins: {
+      legend: { position:'bottom', labels:{ padding:12, font:{size:11} } }
+    },
+    animation: { animateRotate:true, duration:1500 }
+  }
+});
+
+// ── Monthly ──
+const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const rates  = [9.6,10.0,8.9,9.4,10.2,11.3,15.4,15.2,8.5,7.6,7.9,8.3];
+new Chart(document.getElementById('monthChart'), {
+  type: 'line',
+  data: {
+    labels: months,
+    datasets: [{
+      data: rates,
+      borderColor: RED,
+      backgroundColor: 'rgba(234,67,53,0.08)',
+      borderWidth: 2.5,
+      pointBackgroundColor: RED,
+      pointRadius: 4,
+      fill: true,
+      tension: 0.35
+    }]
+  },
+  options: {
+    plugins: { legend:{ display:false } },
+    scales: {
+      x: { ticks:{ font:{size:10} }, grid:{ display:false } },
+      y: { ticks:{ callback: v=>v+'%', font:{size:10} },
+           grid:{ color:'#f5f5f5' } }
+    },
+    animation: { duration:1400 }
+  }
+});
+
+// ── Borough ──
+new Chart(document.getElementById('boroChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Manhattan','Bronx','Brooklyn','Queens','Staten Is.','Nassau'],
+    datasets: [{
+      data: [135711,133423,125457,80238,26566,15729],
+      backgroundColor: [BLUE,RED,GREEN,YELLOW,PURPLE,TEAL],
+      borderRadius: 4
+    }]
+  },
+  options: {
+    plugins: { legend:{ display:false } },
+    scales: {
+      x: { ticks:{ font:{size:9}, maxRotation:30 }, grid:{ display:false } },
+      y: { ticks:{ callback: v=>(v/1000).toFixed(0)+'K', font:{size:10} },
+           grid:{ color:'#f5f5f5' } }
+    },
+    animation: { duration:1200 }
+  }
+});
+
+// ── Feature Importance ──
+new Chart(document.getElementById('featChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Reason','Month','Boro','Hour','DayOfWeek','Students'],
+    datasets: [{
+      data: [46.7,11.5,10.4,8.9,6.9,4.6],
+      backgroundColor: [RED,BLUE,GREEN,YELLOW,PURPLE,TEAL],
+      borderRadius: 4
+    }]
+  },
+  options: {
+    plugins: { legend:{ display:false } },
+    scales: {
+      x: { ticks:{ font:{size:10} }, grid:{ display:false } },
+      y: { ticks:{ callback: v=>v+'%', font:{size:10} },
+           grid:{ color:'#f5f5f5' } }
+    },
+    animation: { duration:1400 }
+  }
+});
+</script>
+</body>
+</html>
